@@ -39,6 +39,10 @@
      rooms|reports|workbooks|edna). /app on its own redirects into the dashboard, except
      the email/invite deep links (#invite= #room= #review=), which still run here. ---------- */
   var QS = new URLSearchParams(location.search);
+  /* the admin portal's read-only view of a member's workbook (Munawar, 30 Nov 2026): the portal
+     frames this page with ?embed=1&adminView=1 and posts the member's workbook and answers in;
+     nothing here signs in or loads anything, and no answer can be changed */
+  var ADMINVIEW = QS.get('adminView') === '1' && window.top !== window.self;
   var EMBED = QS.get('embed') === '1' && window.top !== window.self;
   function topGo(u) { try { (EMBED ? window.top : window).location.href = u; } catch (e) { location.href = u; } }
   /* the reports open in the dashboard's own report view when embedded ('basic' or 'detailed') */
@@ -50,14 +54,14 @@
   }
   var sess = cognitoSession();
   var localUid = LOCAL ? QS.get('uid') : null; /* local testing only */
-  if (!sess && !localUid) {
+  if (!sess && !localUid && !ADMINVIEW) {
     /* an invite link opened while signed out: keep the invitation through sign-in; the
        dashboard opens Decision rooms afterwards and the join runs there */
     var pendInv = location.hash.match(/[#&]invite=([A-Za-z0-9_-]+)/);
     if (pendInv) { try { localStorage.setItem('bs_pending_invite', pendInv[1]); } catch (e) { /* storage blocked */ } }
     topGo('/?signin=1'); return;
   }
-  if (!EMBED && !LOCAL) {
+  if (!EMBED && !LOCAL && !ADMINVIEW) {
     var roomLink = location.hash.match(/[#&]room=([\w-]+)/);
     if (roomLink) { location.replace('/?di=rooms&room=' + roomLink[1]); return; }
     if (!/[#&](invite|review)=/.test(location.hash)) { location.replace('/?di=make'); return; }
@@ -212,6 +216,7 @@
     'architect-leaning': 'archlean', 'alchemist-leaning': 'alchlean', mixed: 'mixed',
   };
   var PROFILE = null;
+  if (ADMINVIEW) { startAdminView(); return; } /* nothing below runs for the admin view */
 
   function money(n) { return n == null ? '' : String(n); }
 
@@ -916,6 +921,49 @@
         });
         document.getElementById('frame').scrollTop = 0;
       }).catch(function () { $('wbSections').innerHTML = '<div class="empty t13">Could not open this workbook. Try again.</div>'; });
+  }
+  /* the admin view: the same workbook screen, filled from what the portal sends, read-only */
+  function startAdminView() {
+    var PORTALS = ['https://admin.brandscaling.co.uk', 'https://main.d1gr3luhkmg885.amplifyapp.com', 'http://localhost:3000', 'http://127.0.0.1:3000'];
+    var css = document.createElement('style');
+    css.textContent = '#wbView .back,#wbComplete{display:none!important}#wbSections input,#wbSections textarea{pointer-events:none}' +
+      '.bs-av-note{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--amber-p3,#FFF4E1);color:var(--amber-d2,#78500C);font-size:13px}';
+    document.head.appendChild(css);
+    document.documentElement.classList.add('bs-embed');
+    if (window.showScreen) window.showScreen(8);
+    $('wbList8') && $('wbList8').classList.add('hide');
+    $('wbView') && $('wbView').classList.remove('hide');
+    if ($('wbSections')) $('wbSections').innerHTML = '<div class="empty t13 sec">Loading the member’s workbook…</div>';
+    window.addEventListener('message', function (e) {
+      if (PORTALS.indexOf(e.origin) < 0 || !e.data || !e.data.bsAdminWorkbook) return;
+      var d = e.data.bsAdminWorkbook;
+      WB_TABLES = {};
+      var key = { architect: 'architect', alchemist: 'alchemist', 'architect-leaning': 'archlean', 'alchemist-leaning': 'alchlean', mixed: 'mixed' }[d.type_key];
+      if (key) clickBar('data-type', key); /* the member's own type colours, as they see it */
+      clickBar('data-plat', vwNow() <= 760 ? 'webphone' : 'desktop');
+      /* the page's own start-up shows Home after this script; the workbook screen is opened
+         now, when the data arrives, which is always after that */
+      if (window.showScreen) window.showScreen(8);
+      $('wbList8') && $('wbList8').classList.add('hide');
+      $('wbView') && $('wbView').classList.remove('hide');
+      var st = d.workbook.structure;
+      if (typeof st === 'string') { try { st = JSON.parse(st); } catch (x) { st = null; } }
+      var answers = d.answers || {};
+      $('wbTitle').textContent = d.workbook.title || 'Workbook';
+      if ($('wbPart')) $('wbPart').textContent = (d.member || 'Member') + '’s workbook · read-only';
+      if ($('wbStatus')) $('wbStatus').textContent = d.isCompleted ? 'Completed' : (d.answerCount ? 'In progress' : 'Started');
+      var h = (st && st.sections ? st.sections : []).map(function (sec, si) {
+        return '<div style="margin:0 0 10px">' + (sec.content || []).map(function (b, bi) { return wbBlock(b, answers, si, bi); }).join('') + '</div>';
+      }).join('');
+      $('wbSections').innerHTML = '<div class="bs-av-note">Admin view: exactly what the member sees, with their answers. Nothing can be changed here.</div>' + h;
+      $('wbSections').querySelectorAll('input,textarea,select').forEach(function (el) { el.setAttribute('readonly', ''); if (el.type === 'radio' || el.type === 'checkbox') el.disabled = true; });
+      var sm = d.summary || {};
+      if ($('wbCounts')) $('wbCounts').innerHTML = '<div class="count"><div class="t13 sec">Decisions logged</div><div class="n">' + (sm.decisions || 0) + '</div></div><div class="count"><div class="t13 sec">Loop held</div><div class="n">' + (sm.held || 0) + '</div></div>';
+      var ck = Object.keys(answers).filter(function (x) { return /commit/i.test(x); })[0];
+      if ($('wbCommit')) $('wbCommit').textContent = ck && answers[ck] ? String(answers[ck]) : '—';
+      try { window.parent.postMessage({ bsAdminViewHeight: document.documentElement.scrollHeight }, e.origin); } catch (x) { /* parent gone */ }
+    });
+    try { window.parent.postMessage({ bsAdminViewReady: true }, '*'); } catch (x) { /* parent gone */ }
   }
   function repaintCurrent() {
     var cur = window.BS_SCREEN;
