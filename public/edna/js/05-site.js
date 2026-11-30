@@ -534,6 +534,12 @@
   if (ADMINVIEW) { startAdminView(); return; }
 
   function startAdminView() {
+    /* the report's own height, not the page's: the frame is sized to it, so no empty space
+       is left below a short report after a long one (Munawar, 30 Nov) */
+    var contentHeight = function () {
+      var el = document.getElementById('screen');
+      return el ? Math.ceil(el.getBoundingClientRect().bottom + (window.scrollY || 0)) + 24 : document.body.scrollHeight;
+    };
     var PORTALS = ['https://admin.brandscaling.co.uk', 'https://main.d1gr3luhkmg885.amplifyapp.com', 'http://localhost:3000', 'http://127.0.0.1:3000'];
     /* read-only: no local copy, no server progress, no submit, no buttons that leave */
     snapshot = function () {}; pushProgress = function () {}; submitIfComplete = function () {}; retryPending = function () {};
@@ -552,12 +558,12 @@
       restored = true;
       renderGuarded();
       window.scrollTo(0, 0);
-      var tell = function () { try { window.parent.postMessage({ bsAdminEdnaHeight: document.documentElement.scrollHeight }, e.origin); } catch (x) { /* parent gone */ } };
+      var tell = function () { try { window.parent.postMessage({ bsAdminEdnaHeight: contentHeight() }, e.origin); } catch (x) { /* parent gone */ } };
       tell(); setTimeout(tell, 400); setTimeout(tell, 1500);
     });
     /* the report toggle switches between the basic and Advanced report: keep the height right */
     document.addEventListener('click', function () { setTimeout(function () {
-      try { window.parent.postMessage({ bsAdminEdnaHeight: document.documentElement.scrollHeight }, '*'); } catch (x) { /* parent gone */ }
+      try { window.parent.postMessage({ bsAdminEdnaHeight: contentHeight() }, '*'); } catch (x) { /* parent gone */ }
     }, 300); });
     try { window.parent.postMessage({ bsAdminEdnaReady: true }, '*'); } catch (x) { /* parent gone */ }
   }

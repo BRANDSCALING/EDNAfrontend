@@ -961,7 +961,9 @@
       if ($('wbCounts')) $('wbCounts').innerHTML = '<div class="count"><div class="t13 sec">Decisions logged</div><div class="n">' + (sm.decisions || 0) + '</div></div><div class="count"><div class="t13 sec">Loop held</div><div class="n">' + (sm.held || 0) + '</div></div>';
       var ck = Object.keys(answers).filter(function (x) { return /commit/i.test(x); })[0];
       if ($('wbCommit')) $('wbCommit').textContent = ck && answers[ck] ? String(answers[ck]) : '—';
-      try { window.parent.postMessage({ bsAdminViewHeight: document.documentElement.scrollHeight }, e.origin); } catch (x) { /* parent gone */ }
+      /* the workbook screen's own height, so the portal's frame leaves no empty space below */
+      var m8 = $('main8'); var hgt = m8 ? Math.ceil(m8.getBoundingClientRect().bottom + (window.scrollY || 0)) + 24 : document.body.scrollHeight;
+      try { window.parent.postMessage({ bsAdminViewHeight: hgt }, e.origin); } catch (x) { /* parent gone */ }
     });
     try { window.parent.postMessage({ bsAdminViewReady: true }, '*'); } catch (x) { /* parent gone */ }
   }
