@@ -212,6 +212,17 @@ billing address and "Update card" (GHL's webhooks do not carry them — asked of
 - GHL: `account.delete_requested` (deletion_date) and `account.deleted` are queued for W15;
   they wait in the outbox until Fiza builds W15 and they are added to `GHL_SENDABLE_EVENTS`.
 
+### 3.17 Admin views of member data (30 Nov)
+The admin portal (https://admin.brandscaling.co.uk; full guide in
+`Admin_Portal_Frontend/docs/ADMIN-PORTAL.md`) shows a member's E-DNA reports and workbooks by
+framing these website pages in a **read-only admin mode** and posting the member's stored data in:
+- `/edna/index.html?embed=1&adminView=1` — `05-site.js` `startAdminView()`: draws the basic or
+  Advanced report from the posted `answers`; no sign-in, no local save, no server calls.
+- `/app/index.html?embed=1&adminView=1` — `site.part.js` `startAdminView()`: the workbook screen
+  with the member's answers, read-only.
+Messages are accepted only from the portal's own origins. The frame is sized to the content.
+**iOS:** nothing to copy — this is admin-only.
+
 ### 3.14 Phones (iPhone first — Mashab, 25 Nov)
 - Every web change is checked at 320, 375, 390, 430 px in Safari's engine and on the iOS
   Simulator.
