@@ -50,7 +50,12 @@
     document.head.appendChild(est);
   }
 
-  var sess = cognitoSession();
+  /* the admin portal's read-only view of a member's report (Munawar, 30 Nov 2026): the portal
+     frames this page with ?embed=1&adminView=1 and posts the member's saved answers from the
+     database in; the report is drawn by this same code, exactly as the member sees it. In this
+     mode nothing is read from or written to this browser's own E-DNA, and nothing is sent. */
+  var ADMINVIEW = new URLSearchParams(window.location.search).get('adminView') === '1' && window.top !== window.self;
+  var sess = ADMINVIEW ? null : cognitoSession();
   /* Anonymous start (Fariza, 18 Nov 2026): no account is needed to TAKE the test — people go
      straight to the questions, and the account is created at the end to receive the report.
      Signed-out progress lives under the 'anon' key and is adopted by the account on return. */
@@ -526,6 +531,36 @@
 
   /* ---------- start-up: restore, then show the right screen ---------- */
   at = 0; /* production starts at the welcome screen, not the preview's report */
+  if (ADMINVIEW) { startAdminView(); return; }
+
+  function startAdminView() {
+    var PORTALS = ['https://admin.brandscaling.co.uk', 'https://main.d1gr3luhkmg885.amplifyapp.com', 'http://localhost:3000', 'http://127.0.0.1:3000'];
+    /* read-only: no local copy, no server progress, no submit, no buttons that leave */
+    snapshot = function () {}; pushProgress = function () {}; submitIfComplete = function () {}; retryPending = function () {};
+    addDashboardButton = function () {};
+    ANON = false; submitted = true;
+    var css = document.createElement('style');
+    css.textContent = 'header{display:none!important}.progress{display:none!important}body{padding-top:8px}';
+    document.head.appendChild(css);
+    window.addEventListener('message', function (e) {
+      if (PORTALS.indexOf(e.origin) < 0 || !e.data || !e.data.bsAdminEdna) return;
+      var d = e.data.bsAdminEdna;
+      fromAnswers(d.answers);
+      completedInfo = { savedAt: d.savedAt || null, retakeAvailableAt: null };
+      purchased = true; /* the admin may read the Advanced Report; the portal says whether the member bought it */
+      at = screens.indexOf(d.which === 'detailed' ? 'detailed' : 'report');
+      restored = true;
+      renderGuarded();
+      window.scrollTo(0, 0);
+      var tell = function () { try { window.parent.postMessage({ bsAdminEdnaHeight: document.documentElement.scrollHeight }, e.origin); } catch (x) { /* parent gone */ } };
+      tell(); setTimeout(tell, 400); setTimeout(tell, 1500);
+    });
+    /* the report toggle switches between the basic and Advanced report: keep the height right */
+    document.addEventListener('click', function () { setTimeout(function () {
+      try { window.parent.postMessage({ bsAdminEdnaHeight: document.documentElement.scrollHeight }, '*'); } catch (x) { /* parent gone */ }
+    }, 300); });
+    try { window.parent.postMessage({ bsAdminEdnaReady: true }, '*'); } catch (x) { /* parent gone */ }
+  }
 
   fetchRemote().then(function (remote) {
     if (remote && remote.answers) {
