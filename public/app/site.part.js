@@ -620,6 +620,94 @@
     }
   }, true);
 
+  /* ---------- Decision log · the two header buttons (22 Dec 2026, Munawar): the
+     preview's screen3.part.js sends both to the Home question screen — "Make a
+     decision" belongs on the Frame (screen 5), and "Add a row by hand" gets the small
+     form (canvas 6a; POST /log/manual — plain rows, never a mentor's words). Capture
+     listeners, because the preview scripts own the buttons' own handlers. ---------- */
+  function bsAddRowForm() {
+    var host = $('bsAddRow');
+    if (host) { host.classList.toggle('hide'); return; }
+    var add = $('l3add'); if (!add) return;
+    host = document.createElement('section');
+    host.id = 'bsAddRow'; host.className = 'glass panel'; host.style.marginTop = '10px';
+    var today = new Date().toISOString().slice(0, 10);
+    host.innerHTML = '<div class="strip" aria-hidden="true"></div>' +
+      '<h2 class="t19 b" style="margin:0 0 6px">Add a row by hand</h2>' +
+      '<div class="t13 sec" style="margin-bottom:10px">Written by your mentor from the Frame (shaded) or by you by hand (plain). Nothing here changes your E-DNA result.</div>' +
+      '<div class="t13 b" style="margin:8px 0 4px">Date</div>' +
+      '<input id="bsArDate" type="date" class="t15" value="' + today + '" max="' + today + '" style="padding:10px;border:1px solid var(--grey-p3);border-radius:10px">' +
+      '<div class="t13 b" style="margin:10px 0 4px">Decision</div>' +
+      '<input id="bsArText" type="text" class="t15" placeholder="The decision, in your own words" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--grey-p3);border-radius:10px">' +
+      '<div class="t13 b" style="margin:10px 0 4px">Context</div>' +
+      '<select id="bsArCtx" class="fsel t13"><option value="">Context · none</option><option value="money">Money</option><option value="time">Time</option><option value="people">People</option><option value="conflict">Conflict</option><option value="personal">Personal</option></select>' +
+      '<div class="t13 b" style="margin:10px 0 4px">Decided</div>' +
+      '<input id="bsArDec" type="text" class="t15" placeholder="What you decided (optional)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--grey-p3);border-radius:10px">' +
+      '<div class="btnrow" style="margin-top:12px"><button class="btn small primary" type="button" id="bsArGo">Add a row by hand</button><span class="t13 sec" id="bsArMsg"></span></div>' +
+      '<div class="t13 sec" style="margin-top:8px">Hand-written rows are plain; rows written by your mentor are shaded.</div>';
+    add.closest('section').insertAdjacentElement('afterend', host);
+    $('bsArGo').addEventListener('click', function () {
+      var text = $('bsArText').value.trim();
+      if (!text) { $('bsArMsg').textContent = 'Write the decision in your own words.'; return; }
+      $('bsArMsg').textContent = 'Adding…';
+      api('/log/manual', {
+        method: 'POST',
+        body: {
+          text: text,
+          context: $('bsArCtx').value || null,
+          date: $('bsArDate').value || null,
+          decided_text: $('bsArDec').value.trim() || null,
+        },
+      }).then(function (res) {
+        if (res.__status !== 201) { $('bsArMsg').textContent = res.message || 'That did not work. Try again.'; return; }
+        $('bsArMsg').textContent = '';
+        $('bsArText').value = ''; $('bsArDec').value = '';
+        host.classList.add('hide');
+        refreshLogScreen(); patchLog();
+      });
+    });
+    host.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  window.addEventListener('click', function (e) {
+    if (e.target.closest && e.target.closest('#l3new')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      window.showScreen(5);
+      return;
+    }
+    if (e.target.closest && e.target.closest('#l3add')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      bsAddRowForm();
+    }
+  }, true);
+
+  /* ---------- Settings · Consent · Part 5 Withdraw (22 Dec 2026, Munawar): the button
+     shipped with a preview label-swap and nothing behind it. Two presses to confirm
+     (the design note for Screen 8), then POST /edna/consent deletes the stored
+     comparison — deleted, not hidden. Capture listener: the preview owns the button. ---------- */
+  window.addEventListener('click', function (e) {
+    var btn = e.target.closest && e.target.closest('#s9p5btn');
+    if (!btn) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (btn.dataset.bsArmed !== '1') {
+      btn.dataset.bsArmed = '1';
+      btn.textContent = 'Press again to withdraw';
+      setTimeout(function () { if (btn.dataset.bsArmed === '1') { btn.dataset.bsArmed = ''; btn.textContent = 'Withdraw'; } }, 6000);
+      return;
+    }
+    btn.dataset.bsArmed = '';
+    btn.disabled = true;
+    api('/edna/consent', { method: 'POST', body: { consent: false } }).then(function (res) {
+      var s = $('s9p5');
+      if (res.__status !== 200) {
+        btn.disabled = false; btn.textContent = 'Withdraw';
+        if (s) s.textContent = res.message || 'That did not work. Try again.';
+        return;
+      }
+      btn.textContent = 'Withdrawn';
+      if (s) s.textContent = 'Consent withdrawn. The stored comparison is deleted.';
+    });
+  }, true);
+
   /* ---------- Screens 6 · 7 · 8: My E-DNA, My reports, My workbooks (real data) ---------- */
   var EDNA = null;      /* GET /edna once per load */
   var WBS = null;       /* GET /api/user/workbooks once per load */

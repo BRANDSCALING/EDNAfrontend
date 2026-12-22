@@ -328,6 +328,23 @@ the secret-gated runners in `diMigrateRoutes.js` because the database is only re
   `GHL_SENDABLE_EVENTS`.
 - The apex domain `brandscaling.co.uk/<path>` 404s; needs forwarding fixed at the registrar.
 
+### 22 Dec 2026 — the log's header buttons and the Part 5 Withdraw now work (site.part.js)
+- "Make a decision" and "Add a row by hand" on the Decision log were preview chrome:
+  screen3.part.js sent both to the Home question screen. Capture listeners in
+  site.part.js now send "Make a decision" to the Frame (screen 5) and give "Add a row
+  by hand" the small form (canvas 6a) posting `POST /log/manual` — plain rows, never a
+  mentor's words. The apps already had this form.
+- Settings · Consent · Withdraw was a preview label-swap with nothing behind it. It now
+  needs two presses ("Press again to withdraw"), then `POST /edna/consent` DELETES the
+  stored Part 5 comparison from every result (deleted, not hidden) — new endpoint,
+  backend d3e51fa, deployed 22 Dec. The sub-line becomes "Consent withdrawn. The stored
+  comparison is deleted."
+- Also new on the backend the same day: `GET /account/export` (Download my data, one
+  JSON, verified sign-in only) and `quiet_hours` / `group_messages` on
+  `/notification-prefs` (migration 0012). The website's Settings can adopt both next.
+- Capture listeners are used because the preview part scripts own those buttons and
+  clone the nodes — a plain addEventListener gets erased.
+
 ## 8 · iOS port checklist
 - [ ] Same tabs and order: Home · Make a decision · Decision log · Decision rooms · My reports ·
       My workbooks · My E-DNA · Infinite Scaling (Soon) · Settings.
